@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:#ffffff;
+  font-family:'Nunito',sans-serif;
+  color:#2c3442;
+}
+.app{
+  max-width:420px;
+  margin:auto;
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+/* 카드 */
+.card{
+  background:#ffffff;
+  border-radius:18px;
+  border:1px solid #e6eefc;
+  box-shadow:0 8px 22px rgba(140,180,240,.22);
+  padding:14px;
+}
+
+/* ── CALENDAR ── */
+.cal-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:8px;
+}
+.cal-title{
+  font-family:'DM Serif Display',serif;
+  font-size:18px;
+  color:#4a6fa8;
+}
+.cal-nav button{
+  border:none;
+  background:#edf4ff;
+  border-radius:10px;
+  padding:4px 10px;
+  font-weight:700;
+  color:#5f86c6;
+  cursor:pointer;
+}
+.cal-grid{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:6px;
+}
+.day{
+  aspect-ratio:1;
+  border-radius:12px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  background:#f3f8ff;
+  font-size:13px;
+  font-weight:600;
+}
+.day.today{
+  background:#9fc5ff;
+  color:white;
+}
+.day.selected{
+  outline:2px solid #9fc5ff;
+}
+.day-dot{
+  width:4px;
+  height:4px;
+  border-radius:50%;
+  background:#6fa8ff;
+  margin-top:2px;
+}
+
+/* ── DAY PANEL ── */
+.day-title{
+  font-family:'DM Serif Display',serif;
+  font-size:17px;
+  color:#4a6fa8;
+  margin-bottom:8px;
+}
+
+/* todo item */
+.todo-item{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  background:#f0f6ff;
+  border-radius:12px;
+  margin-bottom:6px;
+  cursor:grab;
+}
+.todo-item:active{cursor:grabbing}
+.todo-item.done{
+  opacity:.55;
+}
+.todo-check{
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  border:2px solid #9fc5ff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:12px;
+  color:white;
+  flex-shrink:0;
+}
+.todo-item.done .todo-check{
+  background:#9fc5ff;
+}
+.todo-text{
+  font-size:14px;
+  font-weight:600;
+}
+.todo-item.done .todo-text{
+  text-decoration:line-through;
+  color:#9aa5b5;
+}
+.todo-actions{
+  margin-left:auto;
+  display:flex;
+  gap:6px;
+}
+.todo-actions button{
+  border:none;
+  background:#edf4ff;
+  font-size:11px;
+  padding:4px 6px;
+  border-radius:6px;
+  color:#5f86c6;
+  cursor:pointer;
+}
+
+/* add */
+.todo-add{
+  display:flex;
+  gap:6px;
+  margin-top:8px;
+}
+.todo-add input{
+  flex:1;
+  padding:8px 10px;
+  border-radius:10px;
+  border:1px solid #dbe7ff;
+  background:#f6f9ff;
+}
+.todo-add button{
+  padding:8px 14px;
+  border:none;
+  border-radius:10px;
+  background:#6fa8ff;
+  color:white;
+  font-weight:700;
+}
+.empty{
+  font-size:12px;
+  color:#9aa5b5;
+  text-align:center;
+  padding:10px 0;
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+  <!-- CALENDAR -->
+  <div class="card">
+    <div class="cal-header">
+      <div class="cal-title" id="monthTitle"></div>
+      <div class="cal-nav">
+        <button onclick="moveMonth(-1)">‹</button>
+        <button onclick="moveMonth(1)">›</button>
+      </div>
+    </div>
+    <div class="cal-grid" id="calendar"></div>
+  </div>
+
+  <!-- DAY PANEL -->
+  <div class="card">
+    <div class="day-title" id="dayTitle"></div>
+    <div id="todoList"></div>
+    <div class="todo-add">
+      <input id="todoInput" placeholder="할 일 추가">
+      <button onclick="addTodo()">+</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const today = new Date();
+today.setHours(0,0,0,0);
+let y = today.getFullYear();
+let m = today.getMonth();
+let selected = today.toISOString().split('T')[0];
+
+let todos = JSON.parse(localStorage.getItem('todos') || '{}');
+let dragIndex = null;
+
+function save(){
+  localStorage.setItem('todos', JSON.stringify(todos));
+}
+
+/* CALENDAR */
+function renderCal(){
+  monthTitle.textContent = `${y}.${String(m+1).padStart(2,'0')}`;
+  calendar.innerHTML = '';
+  const last = new Date(y,m+1,0).getDate();
+
+  for(let i=1;i<=last;i++){
+    const key = `${y}-${String(m+1).padStart(2,'0')}-${String(i).padStart(2,'0')}`;
+    const cls = ['day'];
+    if(key === selected) cls.push('selected');
+    if(key === today.toISOString().split('T')[0]) cls.push('today');
+
+    const hasTodo = todos[key] && todos[key].length > 0;
+
+    calendar.innerHTML += `
+      <div class="${cls.join(' ')}" onclick="selectDay('${key}')">
+        <div>${i}</div>
+        ${hasTodo ? '<div class="day-dot"></div>' : ''}
+      </div>
+    `;
+  }
+}
+
+function moveMonth(d){
+  m += d;
+  if(m < 0){ m = 11; y--; }
+  if(m > 11){ m = 0; y++; }
+  renderCal();
+}
+
+function selectDay(k){
+  selected = k;
+  renderCal();
+  renderTodos();
+}
+
+/* TODOS */
+function renderTodos(){
+  dayTitle.textContent = selected;
+  const list = document.getElementById('todoList');
+  list.innerHTML = '';
+  const dayTodos = todos[selected] || [];
+
+  if(dayTodos.length === 0){
+    list.innerHTML = `<div class="empty">일정 없음</div>`;
+    return;
+  }
+
+  dayTodos.forEach((t,i) => {
+    const el = document.createElement('div');
+    el.className = 'todo-item' + (t.done ? ' done' : '');
+    el.draggable = true;
+
+    el.innerHTML = `
+      <div class="todo-check">${t.done ? '✓' : ''}</div>
+      <div class="todo-text">${t.text}</div>
+      <div class="todo-actions">
+        <button onclick="editTodo(event,${i})">✏️</button>
+        <button onclick="deleteTodo(event,${i})">🗑</button>
+      </div>
+    `;
+
+    el.onclick = (e)=>{
+      if(e.target.tagName === 'BUTTON') return;
+      toggleTodo(i);
+    };
+
+    el.addEventListener('dragstart',()=>dragIndex=i);
+    el.addEventListener('dragover',e=>e.preventDefault());
+    el.addEventListener('drop',()=>reorderTodo(i));
+
+    list.appendChild(el);
+  });
+}
+
+function addTodo(){
+  const t = todoInput.value.trim();
+  if(!t) return;
+  if(!todos[selected]) todos[selected] = [];
+  todos[selected].push({text:t, done:false});
+  todoInput.value = '';
+  save();
+  renderTodos();
+  renderCal();
+}
+
+function toggleTodo(i){
+  todos[selected][i].done = !todos[selected][i].done;
+  save();
+  renderTodos();
+}
+
+function editTodo(e,i){
+  e.stopPropagation();
+  const t = prompt('일정 수정', todos[selected][i].text);
+  if(t && t.trim()){
+    todos[selected][i].text = t.trim();
+    save();
+    renderTodos();
+  }
+}
+
+function deleteTodo(e,i){
+  e.stopPropagation();
+  if(!confirm('삭제할까요?')) return;
+  todos[selected].splice(i,1);
+  save();
+  renderTodos();
+  renderCal();
+}
+
+function reorderTodo(target){
+  if(dragIndex === null || dragIndex === target) return;
+  const item = todos[selected].splice(dragIndex,1)[0];
+  todos[selected].splice(target,0,item);
+  dragIndex = null;
+  save();
+  renderTodos();
+}
+
+/* INIT */
+renderCal();
+renderTodos();
+</script>
+</body>
+</html>
